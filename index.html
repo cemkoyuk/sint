@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Saw Synth">
+<title>Saw Synth</title>
+<style>
+  * {
+    box-sizing: border-box;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #000000;
+    color: #ffffff;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    touch-action: none;
+  }
+  .app {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  /* Top Control Bar (~24%) */
+  .controls {
+    flex: 0 0 24%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 6px 10px;
+    background: #000000;
+  }
+  .oct-btn {
+    width: 48px;
+    height: 48px;
+    background: #000000;
+    color: #ffffff;
+    border: 2px solid #ffffff;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 28px;
+    font-weight: 600;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .oct-btn:active {
+    background: #ffffff;
+    color: #000000;
+  }
+  .oct-btn span {
+    display: inline-block;
+    transform: rotate(90deg);
+    line-height: 1;
+  }
+  .knob-wrap {
+    position: relative;
+    height: 100%;
+    max-height: 145px;
+    aspect-ratio: 1 / 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .knob-wrap svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  .knob-label {
+    position: absolute;
+    transform: rotate(90deg);
+    text-align: center;
+    pointer-events: none;
+    color: #000000;
+    font-weight: 800;
+    letter-spacing: 1px;
+    line-height: 1.15;
+    font-size: 11px;
+  }
+  .knob-label .freq {
+    display: block;
+    font-size: 12px;
+    margin-top: 2px;
+  }
+  .oct-indicator {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 34px;
+    flex-shrink: 0;
+  }
+  .oct-indicator span {
+    display: inline-block;
+    transform: rotate(90deg);
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    color: #ffffff;
+    white-space: nowrap;
+  }
+
+  /* Horizontal Piano Keyboard (~76%) stacked vertically for landscape play */
+  .keyboard {
+    flex: 1 1 76%;
+    position: relative;
+    width: 100%;
+    background: #000000;
+    border-top: 2px solid #000000;
+    overflow: hidden;
+  }
+  .white-keys {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+  }
+  .key-white {
+    flex: 1;
+    width: 100%;
+    background: #ffffff;
+    border-bottom: 2px solid #000000;
+    position: relative;
+  }
+  .key-white:last-child {
+    border-bottom: none;
+  }
+  .key-white.active {
+    background: #9ca3af;
+  }
+  .key-black {
+    position: absolute;
+    right: 0;
+    width: 60%;
+    height: 8.2%;
+    background: #000000;
+    border: 2px solid #000000;
+    border-right: none;
+    border-radius: 6px 0 0 6px;
+    z-index: 10;
+    transform: translateY(-50%);
+  }
+  .key-black.active {
+    background: #4b5563;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="controls">
+    <button class="oct-btn" id="octDown" aria-label="Octave Down"><span>&minus;</span></button>
+    <div class="knob-wrap" id="knob">
+      <svg viewBox="0 0 200 200">
+        <circle cx="100" cy="100" r="94" fill="#000000" stroke="#ffffff" stroke-width="5"/>
+        <circle cx="100" cy="100" r="78" fill="#ffffff" stroke="#000000" stroke-width="3"/>
+        <line id="knobPointer" x1="100" y1="100" x2="100" y2="26" stroke="#000000" stroke-width="7" stroke-linecap="round"/>
+      </svg>
+      <div class="knob-label">
+        CUTOFF
+        <span class="freq" id="cutoffValue">2.4 kHz</span>
+      </div>
+    </div>
+    <button class="oct-btn" id="octUp" aria-label="Octave Up"><span>+</span></button>
+    <div class="oct-indicator"><span id="octLabel">C3</span></div>
+  </div>
+
+  <div class="keyboard" id="keyboard">
+    <div class="white-keys">
+      <div class="key key-white" data-semi="0"></div>
+      <div class="key key-white" data-semi="2"></div>
+      <div class="key key-white" data-semi="4"></div>
+      <div class="key key-white" data-semi="5"></div>
+      <div class="key key-white" data-semi="7"></div>
+      <div class="key key-white" data-semi="9"></div>
+      <div class="key key-white" data-semi="11"></div>
+      <div class="key key-white" data-semi="12"></div>
+    </div>
+    <!-- Black keys anchored to right edge (standard left-to-right when phone is turned sideways) -->
+    <div class="key key-black" data-semi="1" style="top: 12.5%;"></div>
+    <div class="key key-black" data-semi="3" style="top: 25%;"></div>
+    <div class="key key-black" data-semi="6" style="top: 50%;"></div>
+    <div class="key key-black" data-semi="8" style="top: 62.5%;"></div>
+    <div class="key key-black" data-semi="10" style="top: 75%;"></div>
+  </div>
+</div>
+
+<script>
+(function() {
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  let audioCtx = null;
+  let filterNode = null;
+  let masterGain = null;
+  let cutoffHz = 2400;
+  let octave = 3;
+  const activeVoices = new Map();
+
+  function ensureAudio() {
+    if (!audioCtx) {
+      audioCtx = new AudioCtx();
+      filterNode = audioCtx.createBiquadFilter();
+      filterNode.type = 'lowpass';
+      filterNode.frequency.value = cutoffHz;
+      filterNode.Q.value = 1.8;
+
+      masterGain = audioCtx.createGain();
+      masterGain.gain.value = 0.7;
+
+      filterNode.connect(masterGain);
+      masterGain.connect(audioCtx.destination);
+    }
+    if (audioCtx.state === 'suspended') {
+      audioCtx.resume();
+    }
+  }
+
+  function midiToFreq(midi) {
+    return 440 * Math.pow(2, (midi - 69) / 12);
+  }
+
+  function noteOn(semi) {
+    ensureAudio();
+    if (activeVoices.has(semi)) return;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    const midi = (octave + 1) * 12 + semi;
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(midiToFreq(midi), audioCtx.currentTime);
+
+    gain.gain.setValueAtTime(0.0001, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.28, audioCtx.currentTime + 0.012);
+
+    osc.connect(gain);
+    gain.connect(filterNode);
+    osc.start();
+
+    activeVoices.set(semi, { osc, gain });
+  }
+
+  function noteOff(semi) {
+    const voice = activeVoices.get(semi);
+    if (!voice) return;
+    const now = audioCtx.currentTime;
+    voice.gain.gain.cancelScheduledValues(now);
+    voice.gain.gain.setValueAtTime(Math.max(voice.gain.gain.value, 0.0001), now);
+    voice.gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.045);
+    voice.osc.stop(now + 0.055);
+    activeVoices.delete(semi);
+  }
+
+  function stopAllNotes() {
+    Array.from(activeVoices.keys()).forEach(noteOff);
+    document.querySelectorAll('.key.active').forEach(el => el.classList.remove('active'));
+  }
+
+  // Octave Controls
+  const octLabel = document.getElementById('octLabel');
+  function updateOctaveDisplay() {
+    octLabel.textContent = 'C' + octave;
+  }
+  document.getElementById('octDown').addEventListener('click', (e) => {
+    e.preventDefault();
+    ensureAudio();
+    if (octave > 1) {
+      octave -= 1;
+      updateOctaveDisplay();
+      stopAllNotes();
+    }
+  });
+  document.getElementById('octUp').addEventListener('click', (e) => {
+    e.preventDefault();
+    ensureAudio();
+    if (octave < 6) {
+      octave += 1;
+      updateOctaveDisplay();
+      stopAllNotes();
+    }
+  });
+
+  // Cutoff Knob (Logarithmic 120 Hz - 18 kHz)
+  const knobEl = document.getElementById('knob');
+  const knobPointer = document.getElementById('knobPointer');
+  const cutoffValueEl = document.getElementById('cutoffValue');
+  let norm = 0.598; // ~2.4 kHz
+  let isDraggingKnob = false;
+  let dragStartPos = 0;
+  let dragStartNorm = norm;
+
+  function renderKnob() {
+    const angle = -135 + norm * 270;
+    knobPointer.setAttribute('transform', 'rotate(' + angle + ' 100 100)');
+    cutoffHz = Math.round(120 * Math.pow(18000 / 120, norm));
+    cutoffValueEl.textContent = cutoffHz >= 1000
+      ? (cutoffHz / 1000).toFixed(1) + ' kHz'
+      : cutoffHz + ' Hz';
+    if (filterNode && audioCtx) {
+      filterNode.frequency.setTargetAtTime(cutoffHz, audioCtx.currentTime, 0.015);
+    }
+  }
+  renderKnob();
+
+  knobEl.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    ensureAudio();
+    isDraggingKnob = true;
+    dragStartPos = e.touches[0].clientY;
+    dragStartNorm = norm;
+  }, { passive: false });
+
+  knobEl.addEventListener('touchmove', (e) => {
+    if (!isDraggingKnob) return;
+    e.preventDefault();
+    const delta = dragStartPos - e.touches[0].clientY;
+    norm = Math.max(0, Math.min(1, dragStartNorm + delta / 180));
+    renderKnob();
+  }, { passive: false });
+
+  knobEl.addEventListener('touchend', () => { isDraggingKnob = false; });
+  knobEl.addEventListener('touchcancel', () => { isDraggingKnob = false; });
+
+  knobEl.addEventListener('mousedown', (e) => {
+    e.preventDefault();
+    ensureAudio();
+    isDraggingKnob = true;
+    dragStartPos = e.clientY;
+    dragStartNorm = norm;
+  });
+  window.addEventListener('mousemove', (e) => {
+    if (!isDraggingKnob) return;
+    const delta = dragStartPos - e.clientY;
+    norm = Math.max(0, Math.min(1, dragStartNorm + delta / 180));
+    renderKnob();
+  });
+  window.addEventListener('mouseup', () => { isDraggingKnob = false; });
+
+  // Multi-touch + Glissando Keyboard
+  const keyboardEl = document.getElementById('keyboard');
+  const allKeys = Array.from(document.querySelectorAll('.key'));
+
+  function syncActiveKeys(activeSemis) {
+    allKeys.forEach(el => {
+      const semi = Number(el.dataset.semi);
+      if (activeSemis.has(semi)) {
+        el.classList.add('active');
+        noteOn(semi);
+      } else {
+        el.classList.remove('active');
+        noteOff(semi);
+      }
+    });
+  }
+
+  function handleTouch(e) {
+    e.preventDefault();
+    const activeSemis = new Set();
+    for (let i = 0; i < e.touches.length; i++) {
+      const t = e.touches[i];
+      const target = document.elementFromPoint(t.clientX, t.clientY);
+      if (target && target.classList.contains('key')) {
+        activeSemis.add(Number(target.dataset.semi));
+      }
+    }
+    syncActiveKeys(activeSemis);
+  }
+
+  keyboardEl.addEventListener('touchstart', handleTouch, { passive: false });
+  keyboardEl.addEventListener('touchmove', handleTouch, { passive: false });
+  keyboardEl.addEventListener('touchend', handleTouch, { passive: false });
+  keyboardEl.addEventListener('touchcancel', handleTouch, { passive: false });
+
+  // Mouse support for desktop preview
+  let mouseDown = false;
+  keyboardEl.addEventListener('mousedown', (e) => {
+    mouseDown = true;
+    const target = e.target;
+    if (target && target.classList.contains('key')) {
+      syncActiveKeys(new Set([Number(target.dataset.semi)]));
+    }
+  });
+  keyboardEl.addEventListener('mousemove', (e) => {
+    if (!mouseDown) return;
+    const target = document.elementFromPoint(e.clientX, e.clientY);
+    if (target && target.classList.contains('key')) {
+      syncActiveKeys(new Set([Number(target.dataset.semi)]));
+    } else {
+      syncActiveKeys(new Set());
+    }
+  });
+  window.addEventListener('mouseup', () => {
+    if (mouseDown) {
+      mouseDown = false;
+      syncActiveKeys(new Set());
+    }
+  });
+})();
+</script>
+</body>
+</html>
